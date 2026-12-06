@@ -1,0 +1,10 @@
+{
+  "name": "restaurante-pdv",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Sistema de restaurante: PDV, garçom, cozinha, caixa, estoque, financeiro e parceiros, com login por cargo",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test test/server.test.js test/print.test.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "better-sqlite3": "^11.5.0" }
+}

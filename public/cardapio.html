@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cardápio</title>
+<meta name="theme-color" content="#0b4a41">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<style>
+:root{--bg:#eef3f1;--surface:#fff;--ink:#10231f;--muted:#5a706a;--line:#d9e4e0;--brand:#0f7f6e;--brand-ink:#fff;--brand-soft:#dcf2ec;--ok:#1a7f4b;--ok-soft:#dcf3e6;--bad:#b42318;--bad-soft:#fde3e0;--warn:#9a6700;--warn-soft:#fbefd0;--side:#0b4a41}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1311;--surface:#121f1c;--ink:#e5f1ee;--muted:#92aaa4;--line:#223631;--brand:#2bb59f;--brand-ink:#04211c;--brand-soft:#133a33;--ok:#4cc884;--ok-soft:#10301f;--bad:#f2837a;--bad-soft:#3a1714;--warn:#e5b13d;--warn-soft:#352a0c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px max(16px,env(safe-area-inset-right)) 110px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:22px;margin:0}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.top small{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+label{display:grid;gap:4px;font-weight:600;font-size:13px;margin-bottom:12px}
+select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;width:100%}
+.mesa{font-family:inherit;font-weight:700;font-size:18px;background:var(--brand-soft);color:var(--brand);border-radius:10px;padding:10px 14px;display:inline-block;margin-bottom:12px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chip{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:99px;padding:7px 14px;cursor:pointer;white-space:nowrap;font:inherit}
+.chip.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.lst{display:grid;gap:8px}
+.lr{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--surface)}
+.lr .x{flex:1;min-width:0}.lr b{display:block}.lr small{color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;min-width:40px}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.qty{display:flex;align-items:center;gap:8px}.qty b{min-width:18px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(transparent,var(--bg) 30%)}
+.bar .btn{width:100%;max-width:640px;display:block;margin:0 auto;padding:15px;font-size:16px}
+.msg{border-radius:12px;padding:14px;margin-bottom:12px}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}.msg.err{background:var(--bad-soft);color:var(--bad)}.msg.info{background:var(--warn-soft);color:var(--warn)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card">Carregando cardápio…</div></div>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var money=function(v){return (+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
+var lockTable=new URLSearchParams(location.search).get('mesa')||'';
+var S=null,cart={},cat='Todos',table='',msg=null,sending=false;
+
+function load(){
+  fetch('/api/public/menu',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+    S=d;document.title=d.name+' · Cardápio';
+    table=lockTable&&d.tables.indexOf(lockTable)>=0?lockTable:(d.tables[0]||'');
+    render()
+  }).catch(function(){$('#app').innerHTML='<div class="msg err">Não foi possível abrir o cardápio. Verifique a internet e tente de novo.</div><button class="btn" data-a="retry">Tentar de novo</button>'})}
+function cats(){var c=['Todos'];S.items.forEach(function(m){if(c.indexOf(m.cat)<0)c.push(m.cat)});return c}
+function total(){return S.items.reduce(function(a,m){return a+(cart[m.id]||0)*m.price},0)}
+function count(){return Object.keys(cart).reduce(function(a,k){return a+cart[k]},0)}
+function render(){
+  if(!S)return;
+  var scroll=window.scrollY;
+  var locked=lockTable&&S.tables.indexOf(lockTable)>=0;
+  var h='<div class="top"><div><h1>'+esc(S.name)+'</h1><small>Cardápio digital</small></div></div>';
+  if(msg)h+='<div class="msg '+msg.k+'" role="status">'+esc(msg.t)+'</div>';
+  h+=locked?'<div class="mesa">'+esc(table)+'</div>':'<label>Sua mesa<select data-b="table">'+S.tables.map(function(t){return '<option '+(t===table?'selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select></label>';
+  h+='<div class="chips">'+cats().map(function(c){return '<button class="chip '+(c===cat?'on':'')+'" data-a="cat" data-v="'+esc(c)+'">'+esc(c)+'</button>'}).join('')+'</div><div class="lst">';
+  h+=S.items.filter(function(m){return cat==='Todos'||m.cat===cat}).map(function(m){
+    var n=cart[m.id]||0,out=m.max<=0;
+    return '<div class="lr"><div class="x"><b>'+esc(m.name)+'</b><small>'+money(m.price)+(out?' · esgotado':'')+'</small></div>'+
+      (n?'<div class="qty"><button class="btn" data-a="dec" data-v="'+esc(m.id)+'" aria-label="Diminuir '+esc(m.name)+'">−</button><b>'+n+'</b></div>':'')+
+      '<button class="btn pri" data-a="add" data-v="'+esc(m.id)+'" '+(out||n>=m.max||n>=20?'disabled':'')+' aria-label="Adicionar '+esc(m.name)+'">+</button></div>'}).join('');
+  h+='</div><div class="bar"><button class="btn pri" data-a="send" '+(count()&&!sending?'':'disabled')+'>'+(sending?'Enviando…':'Enviar pedido · '+money(total()))+'</button></div>';
+  $('#app').innerHTML=h;window.scrollTo(0,scroll)}
+function send(){
+  if(sending||!count())return;sending=true;msg=null;render();
+  var items=Object.keys(cart).filter(function(k){return cart[k]>0}).map(function(k){return {id:k,qty:cart[k]}});
+  fetch('/api/public/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table:table,items:items})})
+   .then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {ok:r.ok,j:j}})})
+   .then(function(x){sending=false;
+     if(x.ok){cart={};msg={k:'ok',t:x.j.direto?'Pedido enviado! A cozinha já recebeu.':'Pedido enviado! O garçom vai confirmar com você.'}}
+     else msg={k:'err',t:x.j.error||'Não foi possível enviar. Chame o garçom.'};
+     if(!x.ok)load();else render();window.scrollTo(0,0)})
+   .catch(function(){sending=false;msg={k:'err',t:'Sem conexão. Seu pedido não foi enviado.'};render()})}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||b.disabled)return;var a=b.dataset.a,v=b.dataset.v;
+  if(a==='cat')cat=v;else if(a==='add'){var m=S.items.find(function(x){return x.id===v});if(m&&(cart[v]||0)<Math.min(20,m.max))cart[v]=(cart[v]||0)+1;msg=null}
+  else if(a==='dec'){cart[v]=Math.max(0,(cart[v]||0)-1);if(!cart[v])delete cart[v]}
+  else if(a==='send'){send();return}else if(a==='retry'){load();return}
+  render()});
+document.addEventListener('change',function(e){if(e.target.dataset.b==='table'){table=e.target.value}});
+load();
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-const V = 'pdv-v26';
+const V = 'pdv-v29';
 const SHELL = ['/', '/fonts/fonts.css', '/fonts/inter-400.woff', '/fonts/inter-500.woff', '/fonts/inter-600.woff', '/fonts/inter-700.woff', '/fonts/inter-800.woff', '/menu-import.js', '/icons.js', '/qrcode.min.js', '/icon-192.png', '/manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

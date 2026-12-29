@@ -328,3 +328,28 @@ O sistema roda 100% no computador do restaurante. Garçons e cozinha usam o Wi-F
 
 - **Painel**: oito atalhos com desenho próprio. Cada um mostra o que está acontecendo (contas pedidas, itens na cozinha, entregas, reservas do dia).
 - **Ícones**: 23 desenhos em vetor (`public/icons.js`), feitos para este sistema, nas cores da marca e com versão para o modo claro e o escuro. Também aparecem no tipo de negócio e nas telas ainda vazias.
+
+### 4.6.1: botões sempre à vista
+
+- Cardápio: a tabela usa a largura toda e **Editar** é o primeiro botão da linha. O cartão do QR Code desceu; o botão "QR Code" no topo leva até ele.
+- Em todas as tabelas, os botões da linha ficam presos à direita quando a tela é estreita, em vez de sumirem na borda.
+
+## Versão 4.7: o prato completo de uma vez
+
+- Em Cardápio > Novo item, o dono **escreve** os ingredientes (nome, quanto vai, g/kg/ml/l/un e, se quiser, o preço). Não precisa cadastrar nada no Estoque antes.
+- Ingrediente novo é criado sozinho, **sem controle de quantidade**: conta no custo e no lucro, não baixa, não avisa que acabou e nunca trava a venda.
+- Para passar a controlar um deles: Estoque > Controlar estoque, e informe a quantidade.
+- Compra recebida de um ingrediente sem controle só atualiza o custo.
+- A foto já pode ser escolhida ao criar o item. Tamanhos, adicionais, peso e dados fiscais ficam recolhidos.
+
+## Versão 4.8: ficha técnica completa
+
+Tudo é opcional: nome, categoria e preço continuam bastando para vender.
+
+- **Perda na limpeza:** em cada ingrediente em kg ou litro, "De 1 kg comprado, sobram 800 g". Digite no prato o peso já limpo; custo e baixa do estoque usam o peso bruto.
+- **Rendimento:** digite a receita inteira e diga quantas porções ela rende.
+- **Receitas da casa** (Cardápio > Receitas da casa): molho, purê, tempero. Ao vender o prato, o sistema baixa os ingredientes da receita na proporção usada. Uma receita pode usar outra, mas nunca a si mesma.
+- **Embalagem para entrega:** conta e baixa só em pedidos do Delivery (entrega e retirada).
+- **Modo de preparo:** tempo, passo a passo e montagem. A cozinha abre tocando no nome do prato; a ficha não mostra preços e pode ser impressa.
+- **Preço sugerido:** custo dividido pelo CMV desejado (padrão 30%). Considera só os ingredientes, não taxas, impostos ou salários.
+- Contas já fechadas guardam o custo do dia da venda e não mudam.

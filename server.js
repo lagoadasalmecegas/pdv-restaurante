@@ -57,6 +57,7 @@ const can = (map, role, col) => !!(map[role] && map[role].includes(col));
 /* aceita 1500, 1500,50 e 1.500,50 (com vírgula, o ponto é separador de milhar) */
 const num = (v, d = 0) => { const t = String(v), n = typeof v === 'number' ? v : parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) ? n : d; };
 const round2 = v => Math.round(v * 100) / 100;
+const round6 = v => Math.round(v * 1e6) / 1e6;
 const round4 = v => Math.round(v * 10000) / 10000;
 const round3 = v => Math.round(v * 1000) / 1000;
 const str = (v, max = 200) => typeof v === 'string' ? v.slice(0, max) : '';
@@ -156,7 +157,10 @@ const cancSince = t => parseRows(qCanc.all(t));
 const qJoinGet = db.prepare('SELECT dest FROM joined WHERE id = ?');
 const qJoinPut = db.prepare('INSERT INTO joined (id, dest, ts) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET dest = excluded.dest, ts = excluded.ts');
 const getDoc = (col, id) => { const r = qGetDoc.get(col, id); return r ? JSON.parse(r.data) : null; };
-const putRaw = (col, id, data) => qPutDoc.run(col, id, JSON.stringify(data), Date.now());
+const putRaw = (col, id, data) => { if (col === 'stock') basesC = null; return qPutDoc.run(col, id, JSON.stringify(data), Date.now()); };
+/* receitas base (molho, purê, tempero): insumo com a própria receita; guardadas na memória porque entram em todo cálculo de custo */
+let basesC = null;
+const bases = () => basesC || (basesC = new Map([...colMap('stock')].filter(([, x]) => x.base)));
 const colMap = col => new Map(qColDocs.all(col).map(r => [r.id, JSON.parse(r.data)]));
 const tx = fn => db.transaction(fn);
 const audit = (u, action, detail) => { try { qAudit.run(Date.now(), u ? u.name : '(sistema)', u ? u.role : '-', action, String(detail || '').slice(0, 400)); } catch (e) { console.error('audit', e.message); } };
@@ -359,13 +363,15 @@ function lineName(m, mods, menu) {
 }
 const modsKey = mods => mods ? JSON.stringify([(mods.add || []).map(x => x.n).sort(), (mods.sem || []).slice().sort(), mods.obs || '', mods.tam || '', mods.meio || '', (Array.isArray(mods.cb) ? mods.cb : []).map(x => x && x.i).join()]) : '';
 /* ficha técnica de UMA unidade da linha: tamanho multiplica (fator k) e meio a meio usa metade de cada sabor */
-function lineRecipe(l, menu) {
+function lineRecipe(l, menu, o) {
   const m = menu.get(l.item); if (!m) return [];
-  const mods = l.mods || {}, half = mods.meio ? 0.5 : 1, out = [];
-  if (isCombo(m)) { (mods.cb || comboChoice(m, null, menu)).forEach(x => { const c = menu.get(x.i); if (c) recipeOf(c).forEach(r => out.push({ stock: r.stock, qty: r.qty * kFirst(c) * x.q })); }); return out; }
+  const mods = l.mods || {}, half = mods.meio ? 0.5 : 1, out = [], leva = !!(o && o.kind);   /* entrega e retirada levam embalagem */
+  const poe = (rec, k) => rec.forEach(r => out.push({ stock: r.stock, qty: r.qty * k }));
+  if (isCombo(m)) { (mods.cb || comboChoice(m, null, menu)).forEach(x => { const c = menu.get(x.i); if (!c) return; poe(recipeOf(c), kFirst(c) * x.q); if (leva) poe(abre(c.emb), x.q); }); return out; }
   const kOf = (mm) => { const t = mods.tam && sizeOf(mm, mods.tam); return t ? num(t.k, 1) : 1; };
-  recipeOf(m).forEach(r => out.push({ stock: r.stock, qty: r.qty * kOf(m) * half }));
-  if (mods.meio) { const m2 = menu.get(mods.meio); if (m2) recipeOf(m2).forEach(r => out.push({ stock: r.stock, qty: r.qty * kOf(m2) * half })); }
+  poe(recipeOf(m), kOf(m) * half);
+  if (mods.meio) { const m2 = menu.get(mods.meio); if (m2) poe(recipeOf(m2), kOf(m2) * half); }
+  if (leva) poe(abre(m.emb), l.un === 'kg' ? 1 / Math.max(0.001, num(l.qty)) : 1);
   return out;
 }
 const recCost = (rec, stockMap) => round2(rec.reduce((a, r) => { const s = stockMap.get(r.stock); return a + (s ? num(s.cost) * r.qty : 0); }, 0));
@@ -382,25 +388,37 @@ function calcOrder(o, taxaPct) {
 
 /* Baixa de estoque feita no servidor, uma vez só, quando a linha passa de rascunho para enviada */
 /* ficha técnica: lista de { stock, qty } por unidade vendida (itens antigos têm um único insumo em stock/use) */
-function recipeOf(m) {
+function fichaOf(m) {
   if (m && Array.isArray(m.recipe) && m.recipe.length) return m.recipe.filter(r => r && r.stock && num(r.qty) > 0);
   return m && m.stock ? [{ stock: m.stock, qty: num(m.use, 1) || 1 }] : [];
 }
+/* troca cada receita base pelos ingredientes dela, na proporção usada */
+function abre(rec, nivel) {
+  const B = bases(), n = nivel || 0, out = [];
+  (rec || []).forEach(r => {
+    const b = B.get(r.stock);
+    if (!b) return out.push({ stock: r.stock, qty: r.qty });
+    if (n < 6 && b.base.rend > 0) abre(b.base.itens, n + 1).forEach(x => out.push({ stock: x.stock, qty: x.qty * r.qty / b.base.rend }));
+  });
+  return out;
+}
+const recipeOf = m => abre(fichaOf(m));
 function recipeCost(m, stockMap) {
   return round2(recipeOf(m).reduce((a, r) => { const s = stockMap.get(r.stock); return a + (s ? num(s.cost) * r.qty : 0); }, 0));
 }
 function availOf(m, stockMap) {
   if (isCombo(m)) { const menu = menuMap(); return Math.min(999, ...m.combo.map(s => Math.max(0, ...s.ops.map(o => { const c = menu.get(o); return c && !c.off ? Math.floor(availOf(c, stockMap) / (kFirst(c) * s.q)) : 0; })))); }
-  const rec = recipeOf(m);
+  const junto = new Map(); recipeOf(m).forEach(r => junto.set(r.stock, (junto.get(r.stock) || 0) + r.qty));
+  const rec = [...junto].map(([stock, qty]) => ({ stock, qty }));
   if (!rec.length) return 999;
-  return Math.max(0, Math.min(...rec.map(r => { const s = stockMap.get(r.stock); return s ? Math.floor(s.qty / r.qty + 1e-9) : 999; })));
+  return Math.max(0, Math.min(...rec.map(r => { const s = stockMap.get(r.stock); return s && !s.livre ? Math.floor(s.qty / r.qty + 1e-9) : 999; })));
 }
-function deductLine(l, menu, side) {
+function deductLine(l, menu, side, o) {
   if (!menu.get(l.item)) return;
-  lineRecipe(l, menu).forEach(r => {
+  lineRecipe(l, menu, o).forEach(r => {
     const s = side.get(r.stock) || getDoc('stock', r.stock);
-    if (!s) return;
-    s.qty = Math.max(0, round3(s.qty - l.qty * r.qty));
+    if (!s || s.livre) return;                           /* sem controle: conta no custo, mas não baixa nem trava */
+    s.qty = Math.max(0, round6(s.qty - l.qty * r.qty));
     side.set(r.stock, s);
   });
 }
@@ -524,7 +542,7 @@ function putOrder(user, id, raw, changes) {
       if (priv) out.desc = round2(Math.max(0, num(raw.desc) - discExtra(raw)) + discExtra(out));
     } else if (priv) out.desc = Math.max(0, round2(num(raw.desc) - discExtra(raw)));
     syncDelivery(out);
-    sentNow.forEach(l => deductLine(l, menu, side));
+    sentNow.forEach(l => deductLine(l, menu, side, out));
     enqueueComanda(out, sentNow, user.name, 'Pedido lançado por ' + user.name);
     if (out.bill && !(ex && ex.bill)) enqueueConta(out, 'conta');
   }
@@ -535,6 +553,18 @@ function putOrder(user, id, raw, changes) {
   return { doc: out, merged };
 }
 
+/* linhas da ficha: qty é o que sai do estoque (já com a perda); ap é o quanto se aproveita depois de limpar */
+const cleanRec = (l, max) => (Array.isArray(l) ? l : []).slice(0, max || 40).map(r => {
+  const o = { stock: str(r && r.stock, 60), qty: round6(num(r && r.qty)) }, ap = round4(num(r && r.ap));
+  if (ap > 0 && ap < 1) o.ap = Math.max(0.01, ap);
+  return o;
+}).filter(r => r.stock && r.qty > 0 && r.qty < 1e6 && getDoc('stock', r.stock));
+const cleanPrep = p => { const x = p && typeof p === 'object' ? p : {}; return { tempo: str(x.tempo, 40).trim(), modo: str(x.modo, 4000).trim(), mont: str(x.mont, 1000).trim() }; };
+/* a receita base não pode usar a si mesma, nem por dentro de outra */
+function usaBase(itens, alvo, n) {
+  return (n || 0) > 6 || itens.some(r => r.stock === alvo || (bases().has(r.stock) && usaBase(bases().get(r.stock).base.itens, alvo, (n || 0) + 1)));
+}
+
 function putGeneric(user, col, id, raw, changes) {
   const ex = getDoc(col, id);
   if (col === 'stock') {
@@ -543,8 +573,17 @@ function putGeneric(user, col, id, raw, changes) {
       id, name: str(raw.name, 80).trim(), unit: str(raw.unit, 12).trim() || 'un',
       qty: ex ? ex.qty : Math.max(0, num(raw.qty)), min: Math.max(0, num(raw.min)), cost: Math.max(0, round4(num(raw.cost))),
     };
+    if (raw.livre === undefined ? ex && ex.livre : raw.livre) s.livre = true;   /* ingrediente sem controle de quantidade */
     if (ex && ex.last) s.last = ex.last;                 /* preço da última compra */
     if (!s.name) throw bad('nome obrigatorio');
+    if (raw.base && typeof raw.base === 'object') {
+      const rend = round6(num(raw.base.rend)), itens = cleanRec(raw.base.itens);
+      if (!(rend > 0)) throw bad('Informe quanto a receita rende.');
+      if (!itens.length) throw bad('Coloque os ingredientes da receita.');
+      if (usaBase(itens, id)) throw bad('Uma receita base não pode usar a si mesma.');
+      s.base = { rend, itens, ...cleanPrep(raw.base) };
+    } else if (ex && ex.base) s.base = ex.base;
+    if (s.base) { s.livre = true; s.qty = 0; s.min = 0; s.cost = 0; delete s.last; }
     s._rev = (ex ? ex._rev || 0 : 0) + 1;
     putRaw(col, id, s); changes.push({ col, id, data: s });
     return { doc: s };
@@ -569,6 +608,7 @@ function putGeneric(user, col, id, raw, changes) {
     if (d.cfg.pix !== undefined) { const before = JSON.stringify(ex && ex.cfg && ex.cfg.pix || null); d.cfg.pix = cleanPix(d.cfg.pix, d.cfg.name); if (JSON.stringify(d.cfg.pix) !== before) audit(user, 'pix', d.cfg.pix ? 'Chave Pix alterada (' + d.cfg.pix.tipo + ')' : 'Pix desligado'); }
     d.cfg.comGarcom = Math.min(30, Math.max(0, round2(num(d.cfg.comGarcom))));
     d.cfg.fid = cleanFid(d.cfg.fid);
+    d.cfg.cmvAlvo = Math.min(95, Math.max(5, round2(num(d.cfg.cmvAlvo, 30)) || 30));
     { const cv = d.cfg.couvert && typeof d.cfg.couvert === 'object' ? d.cfg.couvert : {}, v = Math.min(1000, Math.max(0, round2(num(cv.v)))); d.cfg.couvert = { on: !!cv.on && v > 0, v }; }
     if (ex && ex.cfg && ex.cfg.tipoNegocio) d.cfg.tipoNegocio = ex.cfg.tipoNegocio;
     if (ex && ex.cfg && ex.cfg.fiscal) d.cfg.fiscal = ex.cfg.fiscal; else delete d.cfg.fiscal;   /* só a rota /api/fiscal/config altera */
@@ -578,8 +618,11 @@ function putGeneric(user, col, id, raw, changes) {
     const price = num(raw.price, NaN);
     if (!str(raw.name).trim() || !Number.isFinite(price) || price < 0) throw bad('item invalido');
     /* sem a lista (itens antigos têm um insumo só), mantém a ficha que já existe */
-    const recipe = (Array.isArray(raw.recipe) ? raw.recipe.slice(0, 30) : recipeOf(raw.stock !== undefined ? raw : ex)).map(r => ({ stock: str(r && r.stock, 60), qty: round3(num(r && r.qty)) })).filter(r => r.stock && r.qty > 0 && getDoc('stock', r.stock));
+    const recipe = cleanRec(Array.isArray(raw.recipe) ? raw.recipe : fichaOf(raw.stock !== undefined ? raw : ex));
     d = { id, cat: str(raw.cat, 40).trim() || 'Outros', name: str(raw.name, 80).trim(), price: round2(price), recipe, fiscal: cleanItemFiscal(raw.fiscal), stock: recipe.length ? recipe[0].stock : '', use: recipe.length ? recipe[0].qty : 1, peso: raw.peso === undefined ? !!(ex && ex.peso) : !!raw.peso, tamanhos: raw.tamanhos === undefined ? (ex && ex.tamanhos) || [] : cleanTamanhos(raw.tamanhos), meio: raw.meio === undefined ? !!(ex && ex.meio) : !!raw.meio, extras: raw.extras === undefined ? (ex && ex.extras) || [] : cleanExtras(raw.extras), sem: raw.sem === undefined ? (ex && ex.sem) || [] : cleanSem(raw.sem), off: !!raw.off, setor: raw.setor === undefined ? (ex && ex.setor !== undefined ? ex.setor : 'cozinha') : (['cozinha', 'bar'].includes(raw.setor) ? raw.setor : '') };
+    d.rend = Math.min(1000, Math.max(0.001, round3(num(raw.rend === undefined ? ex && ex.rend : raw.rend, 1)) || 1));   /* quantas porções a receita digitada rende */
+    d.emb = raw.emb === undefined ? (ex && ex.emb) || [] : cleanRec(raw.emb, 20);
+    d.prep = raw.prep === undefined ? (ex && ex.prep) || cleanPrep() : cleanPrep(raw.prep);
     const combo = raw.combo === undefined ? (ex && ex.combo) || [] : cleanCombo(raw.combo, id);
     if (Array.isArray(raw.combo) && raw.combo.length && !combo.length) throw bad('Escolha os itens do combo.');
     if (combo.length) { Object.assign(d, { combo, recipe: [], stock: '', use: 1, tamanhos: [], meio: false, peso: false }); d.price = round2(price); }
@@ -734,7 +777,7 @@ function payOrder(user, id, body, changes) {
   const partial = !!body.partial;
   const menu = menuMap(), side = new Map(), now = Date.now(), stockM = colMap('stock');
   const unsent = [];
-  o.lines.forEach(l => { if (!l.sent) { l.sent = true; l.st = 'novo'; l.sentAt = now; deductLine(l, menu, side); unsent.push(l); } });
+  o.lines.forEach(l => { if (!l.sent) { l.sent = true; l.st = 'novo'; l.sentAt = now; deductLine(l, menu, side, o); unsent.push(l); } });
   enqueueComanda(o, unsent, user.name, 'Enviado ao fechar a conta');
   const cfgDoc = getDoc('cfg', 'main') || {};
   const c = calcOrder(o, num((cfgDoc.cfg || {}).taxa, 10));
@@ -773,7 +816,7 @@ function payOrder(user, id, body, changes) {
     status: 'pago', bill: false, paidAt: now, method: pays.length === 1 ? pays[0].method : 'Misto', pays, sub: c.sub, taxaV: c.taxa, desc: c.desc, fee: c.fee, couvV: c.couv, total: c.total,
     recv: pays.length === 1 ? num(pays[0].recv) : 0,
     comBase, comRate: rate, com: o.buggy ? Math.round(comBase * rate) / 100 : 0, payBy: user.name,
-    cmv: round2(o.lines.reduce((a, l) => a + l.qty * recCost(lineRecipe(l, menu), stockM), 0)),
+    cmv: round2(o.lines.reduce((a, l) => a + l.qty * recCost(lineRecipe(l, menu, o), stockM), 0)),
   });
   delete o.parts;
   o._rev = (o._rev || 0) + 1;
@@ -1099,7 +1142,7 @@ route('DELETE', '/api/doc/:col/:id', true, ({ params, query, user }) => {
   if (!ex) return { ok: true, docs: [] };
   if (col === 'cfg') throw bad('cfg nao pode ser excluida');
   if (col === 'customers' && Math.abs(num(ex.deb)) > 0.004) throw bad(ex.name + ' tem ' + reais(ex.deb) + ' no fiado. Acerte antes de excluir.');
-  tx(() => qDelDoc.run(col, id))();
+  tx(() => qDelDoc.run(col, id))(); basesC = null;
   const label = ex.name || ex.table || (ex.n ? 'senha ' + ex.n : id);
   audit(user, 'excluiu', col + ' · ' + label + (col === 'orders' && ex.total ? ' · R$ ' + num(ex.total).toFixed(2) : ''));
   const changes = [{ col, id, data: null }];
@@ -1392,7 +1435,7 @@ function sugerir(it, sup, stockM) {
   if (known && (known.stock === '-' || stockM.has(known.stock))) return { ...it, stock: known.stock, f: known.f };
   const words = new Set(normTxt(it.name).split(' '));
   let best = null, bn = 0;
-  stockM.forEach((s, id) => { const w = normTxt(s.name).split(' ').filter(x => x.length > 2); if (w.length && w.every(x => words.has(x)) && w.length > bn) { best = [id, s]; bn = w.length; } });
+  stockM.forEach((s, id) => { if (s.base) return; const w = normTxt(s.name).split(' ').filter(x => x.length > 2); if (w.length && w.every(x => words.has(x)) && w.length > bn) { best = [id, s]; bn = w.length; } });
   if (!best) return it;
   const same = normTxt(best[1].unit) === normTxt(it.un);
   return { ...it, stock: best[0], f: same ? 1 : 0, sug: true };
@@ -1463,10 +1506,12 @@ route('POST', '/api/purchases/:id/receive', ['gerente'], ({ params, body, user }
       const k = normTxt(i.novoNome), igual = criados.get(k) || [...colMap('stock').values()].find(x => normTxt(x.name) === k);
       s = igual ? getDoc('stock', igual.id) : { id: uid(), name: i.novoNome, unit: i.novoUn, qty: 0, min: 0, cost: 0 };
       if (igual && normTxt(s.unit) !== normTxt(i.novoUn)) throw bad('Já existe o insumo "' + s.name + '" em ' + s.unit + '. Escolha ele na lista.');
+      if (s.base) throw bad('"' + s.name + '" é uma receita da casa. Use outro nome para o insumo comprado.');
       criados.set(k, s); i.stock = s.id; delete i.novoNome; delete i.novoUn;
     } else s = getDoc('stock', i.stock);
-    const add = round3(i.recv * i.f), unit = custo / (i.q * i.f), antes = { cost: num(s.cost), last: s.last || 0 };
-    if (add > 0) {
+    const chega = round3(i.recv * i.f), add = s.livre ? 0 : chega, unit = custo / (i.q * i.f), antes = { cost: num(s.cost), last: s.last || 0 };
+    if (s.livre) { if (chega > 0 && custo > 0) { s.cost = round4(unit); s.last = s.cost; } }
+    else if (add > 0) {
       /* custo médio: mistura o que já tinha com o que chegou */
       if (custo > 0) { s.cost = round4(s.qty > 0 && num(s.cost) > 0 ? (s.qty * s.cost + add * unit) / (s.qty + add) : unit); s.last = round4(unit); }
       s.qty = round3(s.qty + add);
@@ -2166,8 +2211,8 @@ route('POST', '/api/orders/:id/cancel-line', ['gerente', 'caixa', 'garcom'], ({ 
     const back = !!(body && body.back);
     const e = { id: l.id, item: l.item, name: l.name, price: l.price, qty: q, st: l.st, motivo, by: user.name, auth: who, at: Date.now(), back, full };
     if (l.un) e.un = l.un; if (l.mods) e.mods = l.mods;
-    if (!back) e.cost = round2(q * recCost(lineRecipe(l, menu), colMap('stock')));
-    if (back) lineRecipe(l, menu).forEach(r => { const s = side.get(r.stock) || getDoc('stock', r.stock); if (s) { s.qty = round3(s.qty + q * r.qty); side.set(r.stock, s); } });
+    if (!back) e.cost = round2(q * recCost(lineRecipe(l, menu, o), colMap('stock')));
+    if (back) lineRecipe(l, menu, o).forEach(r => { const s = side.get(r.stock) || getDoc('stock', r.stock); if (s && !s.livre) { s.qty = round6(s.qty + q * r.qty); side.set(r.stock, s); } });
     if (['novo', 'preparando', 'pronto'].includes(l.st)) enqueueComanda(o, [{ ...l, qty: q }], user.name, '*** CANCELADO *** ' + motivo);
     if (full) o.lines = o.lines.filter(x => x.id !== l.id); else l.qty = round3(l.qty - q);
     o.canc = [...(o.canc || []), e].slice(-200);
@@ -2489,7 +2534,7 @@ route('POST', '/api/public/delivery', false, ({ body, ip }) => {
       _rev: 1,
     };
     if (cupom) o.cupom = cupom;
-    lines.forEach(l => deductLine(l, menu, side));
+    lines.forEach(l => deductLine(l, menu, side, o));
     enqueueComanda(o, lines, 'cliente', 'Delivery' + (kind === 'entrega' ? ' · ' + bairro : ' · retirada'));
     putRaw('orders', o.id, o); changes.push({ col: 'orders', id: o.id, data: o });
     flushStock(side, changes);
@@ -2545,7 +2590,7 @@ route('POST', '/api/delivery/:id/cancel', ['gerente', 'caixa'], ({ params, body,
     const menu = menuMap(), side = new Map();
     enqueueComanda(o, o.lines.filter(l => l.sent && l.st !== 'entregue'), user.name, '*** CANCELADO *** Pedido cancelado');
     if (o.cupom && o.cupom.counted) { const cp = findCoupon(o.cupom.code); if (cp) { cp.used = Math.max(0, num(cp.used) - 1); cp._rev = (cp._rev || 0) + 1; putRaw('coupons', cp.id, cp); changes.push({ col: 'coupons', id: cp.id, data: cp }); } delete o.cupom.counted; }
-    o.lines.forEach(l => { if (l.sent) lineRecipe(l, menu).forEach(r => { const s = side.get(r.stock) || getDoc('stock', r.stock); if (s) { s.qty = round3(s.qty + l.qty * r.qty); side.set(r.stock, s); } }); });
+    o.lines.forEach(l => { if (l.sent) lineRecipe(l, menu, o).forEach(r => { const s = side.get(r.stock) || getDoc('stock', r.stock); if (s && !s.livre) { s.qty = round6(s.qty + l.qty * r.qty); side.set(r.stock, s); } }); });
     o.status = 'cancelado'; o.cancelAt = Date.now(); o._rev = (o._rev || 0) + 1;
     putRaw('orders', o.id, o); changes.push({ col: 'orders', id: o.id, data: o });
     flushStock(side, changes);

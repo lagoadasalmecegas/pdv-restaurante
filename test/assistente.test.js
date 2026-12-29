@@ -16,6 +16,11 @@ test('assistente de tipo de negócio: modelos válidos, trocar/somar, proteçõe
     const all = async () => (await adm('GET', '/api/all')).body;
     assert.equal((await adm('POST', '/api/setup/preset', { tipo: 'padaria' })).status, 400);
 
+    // cada cartão da tela tem um modelo no servidor, e vice-versa
+    const tela = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8').match(/var TIPOS=\[([\s\S]*?)\]\];/)[1];
+    assert.deepEqual([...tela.matchAll(/\['([a-z]+)','/g)].map(x => x[1]).sort(), Object.keys(PRESETS).sort());
+    assert.deepEqual(Object.keys((await adm('GET', '/api/setup/presets')).body.presets).sort(), Object.keys(PRESETS).sort());
+
     // todos os modelos passam pela validação do servidor com os campos esperados
     for (const t of Object.keys(PRESETS)) {
       const r = await adm('POST', '/api/setup/preset', { tipo: t, menu: 'trocar' });
@@ -30,7 +35,7 @@ test('assistente de tipo de negócio: modelos válidos, trocar/somar, proteçõe
     await adm('POST', '/api/setup/preset', { tipo: 'pizzaria', menu: 'trocar' });
     let m = Object.values((await all()).menu).find(x => x.name === 'Mussarela');
     assert.equal(m.tamanhos.length, 3); assert.equal(m.meio, true); assert.equal(m.price, 35);
-    await adm('POST', '/api/setup/preset', { tipo: 'restaurante', menu: 'trocar' });
+    await adm('POST', '/api/setup/preset', { tipo: 'selfservice', menu: 'trocar' });
     m = Object.values((await all()).menu).find(x => x.name === 'Prato por quilo'); assert.equal(m.peso, true); assert.deepEqual(m.tamanhos, []);
     await adm('POST', '/api/setup/preset', { tipo: 'hamburgueria', menu: 'trocar' });
     m = Object.values((await all()).menu).find(x => x.name === 'X-Bacon'); assert.equal(m.extras[0].n, 'Bacon'); assert.ok(m.sem.includes('Cebola'));

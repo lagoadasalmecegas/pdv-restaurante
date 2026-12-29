@@ -26,11 +26,39 @@ const PRESETS = {
     ],
   },
   restaurante: {
-    nome: 'Restaurante / self-service', desc: 'Prato por quilo, pratos executivos, sobremesas e bebidas.', taxa: 10, mesas: ['Mesa', 15],
+    nome: 'Restaurante', desc: 'Pratos à la carte, entradas, sobremesas e bebidas.', taxa: 10, mesas: ['Mesa', 15],
+    menu: [
+      P('Entradas', 'Caldo de peixe', 16), P('Entradas', 'Pastel de camarão (6 un)', 32), P('Entradas', 'Salada da casa', 24, { sem: ['Cebola', 'Tomate'] }),
+      P('Pratos', 'Filé à parmegiana', 58, { sem: ['Queijo', 'Molho'] }), P('Pratos', 'Frango grelhado', 39, { sem: ['Salada'] }), P('Pratos', 'Carne de sol com baião', 62), P('Pratos', 'Risoto de camarão', 72),
+      P('Peixes', 'Peixe frito com baião', 68, { sem: ['Pimenta', 'Vinagrete'] }), P('Peixes', 'Moqueca para dois', 129),
+      P('Infantil', 'Prato infantil', 28, { sem: ['Feijão', 'Salada'] }), P('Acompanhamentos', 'Arroz', 12), P('Acompanhamentos', 'Batata frita', 22),
+      P('Sobremesas', 'Pudim', 12, semPrep), P('Sobremesas', 'Cartola', 18), ...bebidas,
+    ],
+  },
+  selfservice: {
+    nome: 'Self-service', desc: 'Comida por quilo, marmita, prato feito e bebidas.', taxa: 0, mesas: ['Mesa', 15],
     menu: [
       P('Self-service', 'Prato por quilo', 69.9, { peso: true }),
-      P('Pratos', 'Prato executivo de frango', 28, { sem: ['Salada', 'Farofa'] }), P('Pratos', 'Prato executivo de carne', 32, { sem: ['Salada', 'Farofa'] }), P('Pratos', 'Peixe grelhado', 42),
+      P('Pratos', 'Prato executivo de frango', 28, { sem: ['Salada', 'Farofa'] }), P('Pratos', 'Prato executivo de carne', 32, { sem: ['Salada', 'Farofa'] }), P('Marmitas', 'Marmita', 22, { tamanhos: [{ n: 'Pequena', p: 18, k: 0.7 }, { n: 'Média', p: 22, k: 1 }, { n: 'Grande', p: 27, k: 1.3 }] }),
       P('Sobremesas', 'Pudim', 10, semPrep), P('Sobremesas', 'Mousse de maracujá', 10, semPrep), ...bebidas,
+    ],
+  },
+  bar: {
+    nome: 'Bar e petiscaria', desc: 'Porções, cervejas, doses e drinks.', taxa: 10, mesas: ['Mesa', 15],
+    menu: [
+      P('Porções', 'Batata com queijo e bacon', 38, { sem: ['Bacon'] }), P('Porções', 'Isca de peixe', 45), P('Porções', 'Calabresa acebolada', 34, { sem: ['Cebola'] }), P('Porções', 'Tábua de frios', 59), P('Porções', 'Torresmo', 32),
+      P('Cervejas', 'Cerveja 600 ml', 16, bar), P('Cervejas', 'Cerveja long neck', 12, bar), P('Cervejas', 'Chope', 11, { setor: 'bar', tamanhos: [{ n: '300 ml', p: 11, k: 1 }, { n: '500 ml', p: 16, k: 1.7 }] }),
+      P('Drinks', 'Caipirinha', 18, { setor: 'bar', extras: [{ n: 'Dose dupla', p: 8 }] }), P('Drinks', 'Gin tônica', 28, bar), P('Doses', 'Cachaça', 8, bar), P('Doses', 'Whisky', 22, bar),
+      P('Sem álcool', 'Refrigerante lata', 7, bar), P('Sem álcool', 'Água mineral', 4, bar),
+    ],
+  },
+  acai: {
+    nome: 'Açaí e sorveteria', desc: 'Copos por tamanho com adicionais.', taxa: 0, mesas: ['Mesa', 8],
+    menu: [
+      P('Açaí', 'Açaí no copo', 14, { tamanhos: [{ n: '300 ml', p: 14, k: 1 }, { n: '500 ml', p: 19, k: 1.6 }, { n: '700 ml', p: 25, k: 2.3 }], extras: [{ n: 'Leite em pó', p: 2 }, { n: 'Granola', p: 2 }, { n: 'Banana', p: 2 }, { n: 'Morango', p: 4 }, { n: 'Creme de avelã', p: 5 }], sem: ['Leite condensado'] }),
+      P('Açaí', 'Açaí por quilo', 59.9, { peso: true }),
+      P('Sorvetes', 'Casquinha', 7, { extras: [{ n: 'Bola extra', p: 5 }] }), P('Sorvetes', 'Sundae', 16), P('Sorvetes', 'Milk-shake', 18, { tamanhos: [{ n: '300 ml', p: 18, k: 1 }, { n: '500 ml', p: 24, k: 1.6 }] }),
+      P('Bebidas', 'Água mineral', 4, bar), P('Bebidas', 'Refrigerante lata', 7, bar),
     ],
   },
   barraca: {
@@ -42,7 +70,7 @@ const PRESETS = {
     ],
   },
   espetaria: {
-    nome: 'Espetaria / churrasco', desc: 'Espetos, churrasco por quilo, acompanhamentos e bebidas.', taxa: 10, mesas: ['Mesa', 12],
+    nome: 'Espetaria e churrasco', desc: 'Espetos, churrasco por quilo, acompanhamentos e bebidas.', taxa: 10, mesas: ['Mesa', 12],
     menu: [
       P('Espetos', 'Espeto de carne', 12, { sem: ['Farofa', 'Vinagrete'] }), P('Espetos', 'Espeto de frango', 10, { sem: ['Farofa', 'Vinagrete'] }), P('Espetos', 'Espeto de queijo coalho', 11), P('Espetos', 'Espeto de linguiça', 10),
       P('Churrasco', 'Churrasco por quilo', 89.9, { peso: true }),
@@ -50,7 +78,7 @@ const PRESETS = {
     ],
   },
   lanchonete: {
-    nome: 'Lanchonete / cafeteria', desc: 'Salgados, sanduíches, café e sucos.', taxa: 0, mesas: ['Mesa', 8],
+    nome: 'Lanchonete e cafeteria', desc: 'Salgados, sanduíches, café e sucos.', taxa: 0, mesas: ['Mesa', 8],
     menu: [
       P('Salgados', 'Coxinha', 7, semPrep), P('Salgados', 'Pastel de queijo', 9), P('Salgados', 'Empada', 7, semPrep),
       P('Sanduíches', 'Misto quente', 12, { sem: ['Presunto'] }), P('Sanduíches', 'Sanduíche natural', 15),

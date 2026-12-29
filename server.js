@@ -2266,6 +2266,7 @@ route('POST', '/api/orders/:id/move', ['gerente', 'caixa', 'garcom'], ({ params,
 });
 
 /* ---- assistente: aplica um modelo de negócio (taxa, mesas e cardápio de exemplo) ---- */
+route('GET', '/api/setup/presets', ['gerente'], () => ({ presets: Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, { nome: p.nome, taxa: p.taxa, mesas: p.mesas, itens: p.menu.length }])) }));
 route('POST', '/api/setup/preset', ['gerente'], ({ body, user }) => {
   const tipo = str(body && body.tipo, 30), modo = ['trocar', 'somar', 'nao'].includes(body && body.menu) ? body.menu : 'nao';
   if (tipo !== 'nenhum' && !PRESETS[tipo]) throw bad('Escolha um tipo de negócio.');

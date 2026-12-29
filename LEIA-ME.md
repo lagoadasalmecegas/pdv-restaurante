@@ -317,3 +317,14 @@ O sistema roda 100% no computador do restaurante. Garçons e cozinha usam o Wi-F
 - **Acerto de entregador** (Delivery): mostra as entregas de cada um, recebe as contas em aberto, soma o ganho (taxa do bairro ou valor fixo, em Ajustes > Delivery) e diz quanto ele entrega ao caixa. O ganho vira a despesa "Entregadores". Aparecem as entregas dos últimos 15 dias: desmarque as que já foram acertadas por fora.
 - **Correção**: pausar um item do cardápio de exemplo apagava a ficha técnica dele. Confira em Cardápio se algum item ficou sem ficha.
 - **Contador**: confirme como o couvert e a cortesia devem aparecer na nota. Hoje o couvert vai em "outras despesas" e a cortesia não entra.
+
+## Versão 4.5.1: tela de boas-vindas e leitura
+
+- **Tipo de negócio**: tela nova, com nove modelos: Restaurante, Self-service, Pizzaria, Hamburgueria, Barraca de praia, Bar e petiscaria, Espetaria e churrasco, Lanchonete e cafeteria, Açaí e sorveteria. O rodapé mostra o que será criado antes de confirmar. Para abrir de novo: Ajustes > Tipo de negócio.
+- **Leitura**: cores refeitas no modo claro e no escuro. Todo texto tem contraste de pelo menos 4,5 para 1 (3 para 1 nos títulos grandes e botões desativados).
+- **Fonte**: os títulos usam a Inter, que já vem no pacote, e ficam iguais em qualquer computador.
+
+## Versão 4.6: ícones próprios e atalhos
+
+- **Painel**: oito atalhos com desenho próprio. Cada um mostra o que está acontecendo (contas pedidas, itens na cozinha, entregas, reservas do dia).
+- **Ícones**: 23 desenhos em vetor (`public/icons.js`), feitos para este sistema, nas cores da marca e com versão para o modo claro e o escuro. Também aparecem no tipo de negócio e nas telas ainda vazias.

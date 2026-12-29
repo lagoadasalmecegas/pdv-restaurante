@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>
-:root{--bg:#f2f4f3;--surface:#fff;--ink:#0f1c19;--muted:#61756f;--line:#e1e8e5;--brand:#0e7c6b;--brand-ink:#fff;--brand-soft:#dff3ee;--brass:#d0a55a;--ok:#1a7f4b;--ok-soft:#dcf3e6;--bad:#b42318;--bad-soft:#fde3e0;--warn:#9a6700;--warn-soft:#fbefd0;--head:'Manrope',system-ui,sans-serif;--sh:0 1px 2px rgba(16,32,28,.05),0 6px 18px rgba(16,32,28,.07)}
+:root{--bg:#f2f4f3;--surface:#fff;--ink:#0f1c19;--muted:#52665f;--line:#e1e8e5;--brand:#0b6e5f;--brand-ink:#fff;--brand-soft:#dff3ee;--brass:#d0a55a;--ok:#1a7f4b;--ok-soft:#dcf3e6;--bad:#b42318;--bad-soft:#fde3e0;--warn:#9a6700;--warn-soft:#fbefd0;--head:Inter,system-ui,sans-serif;--sh:0 1px 2px rgba(16,32,28,.05),0 6px 18px rgba(16,32,28,.07)}
 @media (prefers-color-scheme:dark){:root{--bg:#0a1311;--surface:#121f1c;--ink:#e5f1ee;--muted:#92aaa4;--line:#223631;--brand:#2bb59f;--brand-ink:#04211c;--brand-soft:#133a33;--ok:#4cc884;--ok-soft:#10301f;--bad:#f2837a;--bad-soft:#3a1714;--warn:#e5b13d;--warn-soft:#352a0c;--sh:0 1px 2px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -66,7 +66,7 @@ label{display:grid;gap:5px;font-weight:600;font-size:13.5px;margin-bottom:14px}
 .big{font-size:44px;line-height:1}
 .center{text-align:center}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.it{transition:box-shadow .2s,border-color .15s}}
-</style>
+.btn:disabled,.btn.pri:disabled{opacity:1;background:var(--line);border-color:var(--line);color:var(--muted);box-shadow:none}.hero p{color:#fff;opacity:1}.hero{background:linear-gradient(135deg,#0b6e5f,#07493f)}</style>
 </head>
 <body>
 <div id="app"></div>

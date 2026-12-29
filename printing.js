@@ -69,6 +69,15 @@ class Esc {
     });
     return this;
   }
+  /* QR Code nativo da impressora (modelo 2, correção M); no texto aparece só a indicação */
+  qr(data) {
+    const d = Buffer.from(String(data), 'utf8'), n = d.length + 3;
+    this.b.push(0x1D, 0x28, 0x6B, 4, 0, 49, 65, 50, 0, 0x1D, 0x28, 0x6B, 3, 0, 49, 67, 5, 0x1D, 0x28, 0x6B, 3, 0, 49, 69, 49, 0x1D, 0x28, 0x6B, n & 255, n >> 8, 49, 80, 48, ...d, 0x1D, 0x28, 0x6B, 3, 0, 49, 81, 48, 0x0A);
+    this.t.push('[QR Code da nota]');
+    return this;
+  }
+  /* linha que só aparece na versão em texto (tela / impressão pelo navegador) */
+  textOnly(s) { this.t.push(s); return this; }
   feed(n = 1) { this.b.push(0x1B, 0x64, n); for (let i = 0; i < n; i++) this.t.push(''); return this; }
   cut() { this.b.push(0x1D, 0x56, 0x42, 0x03); return this; }
   bytes() { return Buffer.from(this.b); }
@@ -76,6 +85,17 @@ class Esc {
 }
 
 /* ---------- modelos ---------- */
+/* linhas de adicionais, retiradas e observação de um item, para comanda e conta */
+function modLines(l) {
+  const m = l.mods || {}, out = [];
+  if (l.cort) out.push('CORTESIA (era ' + money(l.cort.de * l.qty) + ')');
+  (m.cb || []).forEach(x => out.push('- ' + (x.q > 1 ? x.q + 'x ' : '') + x.n));
+  (m.add || []).forEach(x => out.push('+ ' + x.n));
+  (m.sem || []).forEach(x => out.push('SEM ' + x));
+  if (m.obs) out.push('OBS: ' + m.obs);
+  return out;
+}
+const qtyTxt = l => l.un === 'kg' ? String(+Number(l.qty).toFixed(3)).replace('.', ',') + ' kg' : l.qty + 'x';
 function comanda(order, lines, setorNome, meta, cols, cp) {
   const e = new Esc(cols, cp);
   e.align(1).bold(1).size(2, 2).line(order.table).size(1, 1);
@@ -84,7 +104,7 @@ function comanda(order, lines, setorNome, meta, cols, cp) {
   e.line(stamp(meta.at || Date.now()) + (meta.who ? ' · ' + meta.who : ''));
   if (meta.origem) e.line(meta.origem);
   e.align(0).hr();
-  lines.forEach(l => { e.bold(1).size(1, 2).wrapped(l.qty + 'x ' + l.name); e.size(1, 1).bold(0); });
+  lines.forEach(l => { e.bold(1).size(1, 2).wrapped(qtyTxt(l) + ' ' + l.name); e.size(1, 1).bold(0); modLines(l).forEach(t => e.bold(1).wrapped('   ' + t).bold(0)); });
   e.hr().feed(3).cut();
   return e;
 }
@@ -96,17 +116,57 @@ function conta(order, tot, restaurante, kind, cols, cp) {
   e.line(recibo ? 'RECIBO' : 'CONTA PARA CONFERENCIA').line('*** NAO E DOCUMENTO FISCAL ***');
   e.line(order.table + (order.senha ? ' · Senha ' + order.senha : '')).line(stamp(recibo && order.paidAt ? order.paidAt : Date.now()));
   e.align(0).hr();
-  order.lines.forEach(l => e.lr(l.qty + 'x ' + l.name, money(l.price * l.qty)));
+  if (order.cli) { e.wrapped(order.cli.name + (order.cli.phone ? ' · ' + order.cli.phone : '')); if (order.cli.address) e.wrapped(order.cli.address + (order.cli.bairro ? ' - ' + order.cli.bairro : '')); e.hr(); }
+  order.lines.forEach(l => { e.lr(qtyTxt(l) + ' ' + l.name, money(l.price * l.qty)); modLines(l).forEach(t => e.wrapped('   ' + t)); });
   e.hr();
   e.lr('Subtotal', money(tot.sub));
   if (tot.taxa) e.lr('Servico', money(tot.taxa));
+  if (tot.fee) e.lr('Entrega', money(tot.fee));
+  if (tot.couv) e.lr('Couvert' + (order.couv ? ' (' + order.couv.n + ' x ' + money(order.couv.v) + ')' : ''), money(tot.couv));
   if (tot.desc) e.lr('Desconto', '-' + money(tot.desc));
   e.bold(1).size(1, 2).lr('TOTAL', money(tot.total)).size(1, 1).bold(0);
   if (recibo) {
-    e.hr().lr('Pagamento', order.method || '-');
-    if (order.method === 'Dinheiro' && order.recv) { e.lr('Recebido', money(order.recv)); e.lr('Troco', money(Math.max(0, order.recv - tot.total))); }
+    const pays = Array.isArray(order.pays) && order.pays.length ? order.pays : [{ method: order.method || '-', amount: tot.total, recv: order.recv }];
+    e.hr();
+    pays.forEach(p => {
+      e.lr(pays.length > 1 ? p.method + (p.who ? ' (' + p.who + ')' : '') : 'Pagamento', pays.length > 1 ? money(p.amount) : p.method);
+      if (p.method === 'Dinheiro' && p.recv) { e.lr('Recebido', money(p.recv)); e.lr('Troco', money(Math.max(0, p.recv - p.amount))); }
+    });
+  } else if (Array.isArray(order.parts) && order.parts.length) {
+    const pago = order.parts.reduce((a, p) => a + Number(p.amount || 0), 0);
+    e.hr();
+    order.parts.forEach(p => e.lr('Pago ' + p.method + (p.who ? ' (' + p.who + ')' : ''), money(p.amount)));
+    e.bold(1).lr('FALTA PAGAR', money(Math.max(0, tot.total - pago))).bold(0);
   }
   e.hr().align(1).line('Obrigado e volte sempre!').feed(3).cut();
+  return e;
+}
+
+const fmtCnpj = c => String(c || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+/* cupom da NFC-e (DANFE simplificado) */
+function nfce(order, tot, restaurante, f, cols, cp) {
+  const n = order.nfce || {}, e = new Esc(cols, cp);
+  e.align(1).bold(1).size(1, 2).wrapped(restaurante).size(1, 1).bold(0);
+  if (f.cnpj) e.line('CNPJ ' + fmtCnpj(f.cnpj));
+  e.wrapped('DANFE NFC-e - Documento Auxiliar da Nota Fiscal de Consumidor Eletronica');
+  if (n.ambiente === 'homologacao') e.bold(1).wrapped('EMITIDA EM HOMOLOGACAO - SEM VALOR FISCAL').bold(0);
+  e.align(0).hr();
+  order.lines.forEach(l => { e.lr(qtyTxt(l) + ' ' + l.name, money(l.price * l.qty)); modLines(l).forEach(t => e.wrapped('   ' + t)); });
+  e.hr();
+  e.lr('Subtotal', money(tot.sub));
+  if (tot.taxa) e.lr('Servico', money(tot.taxa));
+  if (tot.fee) e.lr('Entrega', money(tot.fee));
+  if (tot.couv) e.lr('Couvert' + (order.couv ? ' (' + order.couv.n + ' x ' + money(order.couv.v) + ')' : ''), money(tot.couv));
+  if (tot.desc) e.lr('Desconto', '-' + money(tot.desc));
+  e.bold(1).lr('TOTAL', money(tot.total)).bold(0);
+  e.lr('Pagamento', order.method || '-');
+  e.hr().align(1).line('NFC-e ' + (n.numero || '') + '  Serie ' + (n.serie || ''));
+  e.line(stamp(n.at || Date.now()));
+  if (n.chave) { e.line('Chave de acesso'); e.wrapped(String(n.chave).replace(/(\d{4})(?=\d)/g, '$1 ')); }
+  if (n.cpf) e.line('Consumidor CPF ' + String(n.cpf).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'));
+  else e.line('Consumidor nao identificado');
+  if (n.qr) { e.feed(1).qr(n.qr).textOnly(n.qr); }
+  e.line('Consulte a nota pelo QR Code').feed(3).cut();
   return e;
 }
 
@@ -117,4 +177,4 @@ function teste(nome, cols, cp) {
   return e;
 }
 
-module.exports = { Esc, encode, comanda, conta, teste, money, wrap };
+module.exports = { Esc, encode, comanda, conta, nfce, teste, money, wrap };

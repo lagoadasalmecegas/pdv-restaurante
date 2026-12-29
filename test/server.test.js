@@ -39,12 +39,12 @@ test.before(async () => {
   base = 'http://127.0.0.1:' + app.server.address().port;
   admin = client();
   assert.equal((await admin.login('admin', 'admin-123')).status, 200);
-  for (const [login, role, pass] of [['caixa1', 'caixa', 'caixa123'], ['garcom1', 'garcom', 'gar123'], ['cozinha1', 'cozinha', 'coz123']]) {
+  for (const [login, role, pass] of [['caixa1', 'caixa', 'praia-52x'], ['garcom1', 'garcom', 'gar123'], ['cozinha1', 'cozinha', 'coz123']]) {
     const r = await admin.req('POST', '/api/users', { login, name: login, role, pass });
     assert.equal(r.status, 200, JSON.stringify(r.body));
   }
   caixa = client(); garcom = client(); cozinha = client();
-  assert.equal((await caixa.login('caixa1', 'caixa123')).status, 200);
+  assert.equal((await caixa.login('caixa1', 'praia-52x')).status, 200);
   assert.equal((await garcom.login('garcom1', 'gar123')).status, 200);
   assert.equal((await cozinha.login('cozinha1', 'coz123')).status, 200);
 });
@@ -248,7 +248,7 @@ test('usuários: último gerente protegido e sessão invalidada ao trocar a senh
   assert.equal((await client().login('garcom1', 'nova1234')).status, 401);
   // troca da própria senha mantém a sessão
   assert.equal((await caixa.req('POST', '/api/me/password', { old: 'errada', new: 'abcdef' })).status, 403);
-  assert.equal((await caixa.req('POST', '/api/me/password', { old: 'caixa123', new: 'abcdef' })).status, 200);
+  assert.equal((await caixa.req('POST', '/api/me/password', { old: 'praia-52x', new: 'abcdef' })).status, 200);
   assert.equal((await caixa.req('GET', '/api/me')).status, 200);
 });
 

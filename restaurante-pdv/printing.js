@@ -87,8 +87,9 @@ class Esc {
 /* ---------- modelos ---------- */
 /* linhas de adicionais, retiradas e observação de um item, para comanda e conta */
 function modLines(l) {
-  const m = l.mods; if (!m) return [];
-  const out = [];
+  const m = l.mods || {}, out = [];
+  if (l.cort) out.push('CORTESIA (era ' + money(l.cort.de * l.qty) + ')');
+  (m.cb || []).forEach(x => out.push('- ' + (x.q > 1 ? x.q + 'x ' : '') + x.n));
   (m.add || []).forEach(x => out.push('+ ' + x.n));
   (m.sem || []).forEach(x => out.push('SEM ' + x));
   if (m.obs) out.push('OBS: ' + m.obs);
@@ -121,6 +122,7 @@ function conta(order, tot, restaurante, kind, cols, cp) {
   e.lr('Subtotal', money(tot.sub));
   if (tot.taxa) e.lr('Servico', money(tot.taxa));
   if (tot.fee) e.lr('Entrega', money(tot.fee));
+  if (tot.couv) e.lr('Couvert' + (order.couv ? ' (' + order.couv.n + ' x ' + money(order.couv.v) + ')' : ''), money(tot.couv));
   if (tot.desc) e.lr('Desconto', '-' + money(tot.desc));
   e.bold(1).size(1, 2).lr('TOTAL', money(tot.total)).size(1, 1).bold(0);
   if (recibo) {
@@ -154,6 +156,7 @@ function nfce(order, tot, restaurante, f, cols, cp) {
   e.lr('Subtotal', money(tot.sub));
   if (tot.taxa) e.lr('Servico', money(tot.taxa));
   if (tot.fee) e.lr('Entrega', money(tot.fee));
+  if (tot.couv) e.lr('Couvert' + (order.couv ? ' (' + order.couv.n + ' x ' + money(order.couv.v) + ')' : ''), money(tot.couv));
   if (tot.desc) e.lr('Desconto', '-' + money(tot.desc));
   e.bold(1).lr('TOTAL', money(tot.total)).bold(0);
   e.lr('Pagamento', order.method || '-');

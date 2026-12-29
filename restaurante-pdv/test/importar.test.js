@@ -43,8 +43,8 @@ test('rota /api/menu/import: cria, atualiza preço sem perder ficha, só gerente
     assert.equal((await adm('POST', '/api/menu/import', { items: [{ cat: 'a', name: 'b', price: 'x' }] })).status, 400);
     assert.equal((await adm('POST', '/api/menu/import', { items: [{ cat: 'a', name: 'b', price: 1, ncm: '12' }] })).status, 400);
     assert.equal((await adm('POST', '/api/menu/import', { items: [] })).status, 400);
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
     assert.equal((await cx('POST', '/api/menu/import', { items })).status, 403);
   } finally { await app.stop(); }
 });

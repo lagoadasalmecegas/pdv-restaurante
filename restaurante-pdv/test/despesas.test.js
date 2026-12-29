@@ -12,8 +12,8 @@ test('despesas, DRE, exportação CSV, perdas e inventário', async () => {
     const base = 'http://127.0.0.1:' + app.server.address().port;
     const mk = () => { let ck = ''; return async (m, u, b) => { const r = await fetch(base + u, { method: m, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; const raw = await r.text(); let j = null; try { j = JSON.parse(raw); } catch (e) {} return { status: r.status, body: j, raw, headers: r.headers }; }; };
     const adm = mk(); await adm('POST', '/api/login', { login: 'admin', pass: 'admin-123' });
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
     const a0 = (await adm('GET', '/api/all')).body;
     const mesa = a0.cfg.main.tables[0];
     const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);

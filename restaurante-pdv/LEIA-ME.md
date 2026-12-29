@@ -31,7 +31,7 @@ restaurante-pdv/
 
 ## Testar no seu computador (sem VPS)
 
-Instale o Node.js 22 (nodejs.org). No Windows dê dois cliques em `iniciar.bat`; no Mac/Linux rode `./iniciar.sh`. O navegador abre em http://localhost:3000. O usuário é `admin` e a senha é `admin123` (só para testar no seu computador; troque em Ajustes > Minha conta e defina `ADMIN_PASS` na VPS). O sistema reinicia sozinho quando você altera o código. Os dados ficam em `data/`; para levar à VPS, copie essa pasta.
+Instale o Node.js 22 (nodejs.org). No Windows dê dois cliques em `iniciar.bat`; no Mac/Linux rode `./iniciar.sh`. O navegador abre em http://localhost:3000. No primeiro acesso, neste computador, o usuário é `admin` e a senha é `admin123`; o sistema pede na hora para criar uma senha nova. Na VPS, defina `ADMIN_PASS` com uma senha difícil (ou deixe em branco para o sistema gerar uma). O sistema reinicia sozinho quando você altera o código. Os dados ficam em `data/`; para levar à VPS, copie essa pasta.
 
 ## Instalar (Ubuntu/Debian com Docker)
 
@@ -270,3 +270,50 @@ O sistema roda 100% no computador do restaurante. Garçons e cozinha usam o Wi-F
 - **Estornar conta**: se a mesa já estiver com outra comanda, libere a mesa antes.
 - **Reservas** feitas pelo caixa e pelo garçom agora são salvas.
 - **Sem conexão**: o aviso não cobre mais o botão "Enviar à cozinha" no celular.
+
+## Versão 4.2: senha obrigatória e velocidade
+
+- **Primeiro acesso**: `admin123` só entra no computador onde o sistema está instalado, e só para criar a senha nova. Quem já usava essa senha também precisa trocar.
+- **Senhas fáceis** (123456, admin123, o próprio usuário...) não são aceitas para gerente e caixa. Garçom e cozinha continuam podendo usar senha curta. O agente de impressão não muda.
+- **Velocidade**: o aparelho do gerente e do caixa recebe o mês atual (no mínimo 9 dias); o do garçom e da cozinha, só o movimento recente. Meses antigos são buscados na hora em Parceiros, Despesas e exportação. Nada é apagado do banco.
+- **Sem internet**: meses antigos de parceiros e o total por cliente precisam de conexão com o servidor.
+- **Número do delivery** recomeça do 1 a cada dia.
+- **Reservas** com mais de 90 dias não aparecem mais na tela (continuam no banco).
+- **Proxy próprio** (Nginx em outra máquina): defina `TRUST_PROXY=1` para o sistema enxergar o IP real do cliente. No Docker com Caddy não precisa mexer.
+
+## Versão 4.3: relatórios, vendas e letra maior
+
+- **Relatórios** (menu Gestão, só gerente): escolha Hoje, Ontem, 7 dias, Este mês, Mês passado ou qualquer período de até 13 meses. Sete relatórios prontos: por dia, por hora, dia da semana (com média), por garçom, por produto, de onde vem (salão, balcão, delivery e parceiros) e forma de pagamento. **Baixar planilha** salva o relatório aberto.
+- **Comparar com o período anterior**: um mês é comparado com os mesmos dias do mês anterior (1 a 10 com 1 a 10); outros períodos, com a mesma quantidade de dias logo antes. As datas comparadas aparecem na tela.
+- **Vendas sem os 10%**: a taxa de serviço aparece separada em Relatórios, Vendas, Financeiro e Painel. O valor é igual à "Receita" da tela Despesas (com a opção de contar a taxa desligada).
+- **Vendas** (gerente e caixa): todas as contas pagas, com busca por mesa ou item e filtros de pagamento, garçom e origem. **Ver conta** mostra os itens, imprime o recibo e estorna, inclusive de meses antigos.
+- **Letra maior no PC** em todas as telas.
+- Relatórios e Vendas precisam de conexão com o servidor.
+
+## Versão 4.4: compras, fornecedores e contas a pagar
+
+**Compras** (menu Gestão, só gerente)
+- **Importar XML da nota**: use o arquivo `.xml` que o fornecedor manda por e-mail (não o PDF). O fornecedor é cadastrado sozinho, com itens, impostos, frete e parcelas. A mesma nota não entra duas vezes.
+- **Compra sem XML**: para feira, peixaria e compras sem nota.
+- **Conferir**: em cada item, escolha o insumo e diga quanto vem em cada caixa ("Cada CX tem quantos un?" 12). Em "Chegou", coloque menos se faltou. O sistema lembra da escolha na próxima compra do mesmo fornecedor.
+- **Dar entrada** soma no estoque, recalcula o custo e cria as contas a pagar. **Desfazer entrada** volta tudo (desde que nenhuma parcela tenha sido paga).
+- O custo do insumo é a **média** entre o que já havia e o que chegou. A tela avisa se o preço subiu ou baixou.
+- **Não vai para o estoque**: limpeza, descartáveis etc. entram como gasto do mês.
+
+**Contas e despesas**
+- **Contas a pagar** junta as parcelas de compras e as despesas (aluguel, energia...). Mostra atrasadas, as que vencem hoje e as próximas. O Painel e o menu avisam.
+- **Pagar** aceita pagamento em partes, juros/multa e quitar com desconto. "Dinheiro do caixa" registra a sangria sozinho.
+- **Compra de insumo não aparece como despesa** no Resultado do mês, porque o custo já é descontado quando o prato é vendido (CMV). Se aparecesse nos dois, o lucro sairia menor do que é.
+- Despesas cadastradas antes da 4.4 só aparecem em Contas a pagar a partir da data da atualização: as antigas não viram "atrasadas".
+
+**Valores digitados**: `1.500,00`, `1500,00` e `1500` agora são lidos como mil e quinhentos. Antes, `1.500,00` era gravado como 1,50: confira valores antigos digitados com ponto.
+
+## Versão 4.5: combos, couvert, cortesia, fiado e acerto de entregador
+
+- **Combos** (Cardápio > + Combo): junte itens do cardápio por um preço só. Uma parte pode ter mais de uma opção (ex.: qual bebida) e o cliente escolhe, no garçom, no PDV, no QR e no delivery. Cada item baixa o próprio estoque e sai na impressora do setor dele. Na nota fiscal, o combo vira os itens que o formam, com o preço repartido. Itens por peso não entram em combo; item com tamanhos usa o primeiro tamanho.
+- **Couvert** (Ajustes > Restaurante): valor por pessoa. No PDV e no garçom, use − e + para dizer quantas pessoas. Não entra nos 10%, no cupom nem nas comissões. Se mudar o valor nos Ajustes, contas já abertas com couvert mantêm o antigo.
+- **Cortesia** (PDV, no item já enviado): o item fica por R$ 0,00, com motivo e autorização do gerente. Aparece em Financeiro > Cancelamentos, estornos e cortesias. O custo do prato continua contando no lucro. Dá para tirar a cortesia enquanto a conta está aberta.
+- **Fiado**: o gerente define o limite em Clientes > Editar (vazio = não vende fiado). Ao pagar, escolha o cliente na comanda e a forma **Fiado**. A venda conta no dia em que aconteceu; o recebimento (Clientes > Fiado) só baixa a dívida. Dinheiro recebido entra no caixa como suprimento.
+- **Acerto de entregador** (Delivery): mostra as entregas de cada um, recebe as contas em aberto, soma o ganho (taxa do bairro ou valor fixo, em Ajustes > Delivery) e diz quanto ele entrega ao caixa. O ganho vira a despesa "Entregadores". Aparecem as entregas dos últimos 15 dias: desmarque as que já foram acertadas por fora.
+- **Correção**: pausar um item do cardápio de exemplo apagava a ficha técnica dele. Confira em Cardápio se algum item ficou sem ficha.
+- **Contador**: confirme como o couvert e a cortesia devem aparecer na nota. Hoje o couvert vai em "outras despesas" e a cortesia não entra.

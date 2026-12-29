@@ -45,9 +45,9 @@ test.before(async () => {
   printerServer = net.createServer(s => { const ch = []; s.on('data', d => ch.push(d)); s.on('end', () => received.push(Buffer.concat(ch))); });
   await new Promise(r => printerServer.listen(0, '127.0.0.1', r));
   admin = client(); await admin.login('admin', 'admin-123');
-  for (const [login, role, pass] of [['garcom1', 'garcom', 'gar123'], ['caixa1', 'caixa', 'caixa123'], ['imp1', 'impressora', 'imp12345']]) await admin.req('POST', '/api/users', { login, name: login, role, pass });
+  for (const [login, role, pass] of [['garcom1', 'garcom', 'gar123'], ['caixa1', 'caixa', 'praia-52x'], ['imp1', 'impressora', 'imp12345']]) await admin.req('POST', '/api/users', { login, name: login, role, pass });
   garcom = client(); await garcom.login('garcom1', 'gar123');
-  caixa = client(); await caixa.login('caixa1', 'caixa123');
+  caixa = client(); await caixa.login('caixa1', 'praia-52x');
   imp = client(); await imp.login('imp1', 'imp12345');
 });
 test.after(() => { app.stop(); printerServer.close(); fs.rmSync(DATA, { recursive: true, force: true }); });

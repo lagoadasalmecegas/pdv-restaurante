@@ -12,10 +12,10 @@ test('fechamento de caixa', async () => {
     const base = 'http://127.0.0.1:' + app.server.address().port;
     const mk = () => { let ck = ''; return async (m, u, b) => { const r = await fetch(base + u, { method: m, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, body: j }; }; };
     const adm = mk(); await adm('POST', '/api/login', { login: 'admin', pass: 'admin-123' });
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'senha123', role: 'garcom' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
-    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'sal-e-mar7', role: 'garcom' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
+    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'sal-e-mar7' });
     const a0 = (await adm('GET', '/api/all')).body; const mesas = a0.cfg.main.tables;
     assert.equal((await gc('GET', '/api/cash/state')).status, 403);
     assert.equal((await gc('POST', '/api/cash/close', { counted: 1 })).status, 403);

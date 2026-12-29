@@ -12,10 +12,10 @@ test('cupons, pontos, comissão do garçom, fotos e reservas', async () => {
     const base = 'http://127.0.0.1:' + app.server.address().port;
     const mk = () => { let ck = ''; return async (m, u, b) => { const r = await fetch(base + u, { method: m, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; const raw = Buffer.from(await r.arrayBuffer()); let j = null; try { j = JSON.parse(raw.toString()); } catch (e) {} return { status: r.status, body: j, raw, headers: r.headers }; }; };
     const adm = mk(); await adm('POST', '/api/login', { login: 'admin', pass: 'admin-123' });
-    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'senha123', role: 'garcom' });
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'senha123' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'sal-e-mar7', role: 'garcom' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'sal-e-mar7' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
     let a0 = (await adm('GET', '/api/all')).body; const mesas = a0.cfg.main.tables;
     // config: comissão 10% e pontos 1/real, 50 pts = R$ 5
     const cfg = a0.cfg.main; cfg.cfg.comGarcom = 10; cfg.cfg.fid = { on: true, ptsReal: 1, resgPts: 50, resgVal: 5 };

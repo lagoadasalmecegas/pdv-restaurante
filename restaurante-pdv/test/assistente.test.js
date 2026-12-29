@@ -56,8 +56,8 @@ test('assistente de tipo de negócio: modelos válidos, trocar/somar, proteçõe
     // dispensar o assistente e só gerente
     r = await adm('POST', '/api/setup/preset', { tipo: 'nenhum' });
     assert.equal(r.status, 200); assert.equal((await all()).cfg.main.cfg.tipoNegocio, 'nenhum');
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
     assert.equal((await cx('POST', '/api/setup/preset', { tipo: 'pizzaria', menu: 'trocar' })).status, 403);
     // salvar ajustes depois não perde o tipo
     const cfg = (await all()).cfg.main; delete cfg.cfg.tipoNegocio;

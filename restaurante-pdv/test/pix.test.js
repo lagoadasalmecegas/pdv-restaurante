@@ -66,9 +66,9 @@ test('cadastro da chave, QR da conta com o valor certo e permissões', async () 
   await app.start(0);
   base = 'http://127.0.0.1:' + app.server.address().port;
   const admin = client(); await admin.login('admin', 'admin-123');
-  await admin.req('POST', '/api/users', { login: 'caixa1', name: 'c', role: 'caixa', pass: 'caixa123' });
+  await admin.req('POST', '/api/users', { login: 'caixa1', name: 'c', role: 'caixa', pass: 'praia-52x' });
   await admin.req('POST', '/api/users', { login: 'garcom1', name: 'g', role: 'garcom', pass: 'gar123' });
-  const caixa = client(); await caixa.login('caixa1', 'caixa123');
+  const caixa = client(); await caixa.login('caixa1', 'praia-52x');
   const garcom = client(); await garcom.login('garcom1', 'gar123');
   // uma conta de 2 x Prato do dia (R$ 32) com 10% de serviço = 70,40
   const o = { id: uidn(), table: 'Mesa 1', lines: [{ id: uidn(), item: 'm7', name: 'x', price: 1, qty: 2, sent: false, st: 'rascunho' }], status: 'aberto', createdAt: Date.now(), taxa: true, desc: 0, buggy: '', cust: '' };

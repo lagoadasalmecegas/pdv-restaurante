@@ -1,10 +1,10 @@
 {
   "name": "restaurante-pdv",
-  "version": "4.1.0",
+  "version": "4.5.0",
   "private": true,
   "description": "Sistema de restaurante: PDV, garçom, cozinha, caixa, estoque, financeiro e parceiros, com login por cargo",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node --test test/server.test.js test/print.test.js test/pix.test.js test/custo.test.js test/delivery.test.js test/fiscal.test.js test/importar.test.js test/adicionais.test.js test/pizza.test.js test/peso.test.js test/assistente.test.js test/conta.test.js test/despesas.test.js test/fechamento.test.js test/extras40.test.js test/correcoes41.test.js" },
+  "scripts": { "start": "node server.js", "test": "node --test test/server.test.js test/print.test.js test/pix.test.js test/custo.test.js test/delivery.test.js test/fiscal.test.js test/importar.test.js test/adicionais.test.js test/pizza.test.js test/peso.test.js test/assistente.test.js test/conta.test.js test/despesas.test.js test/fechamento.test.js test/extras40.test.js test/correcoes41.test.js test/versao42.test.js test/relatorios43.test.js test/compras44.test.js test/versao45.test.js" },
   "engines": { "node": ">=20" },
   "dependencies": { "better-sqlite3": "^11.5.0" }
 }

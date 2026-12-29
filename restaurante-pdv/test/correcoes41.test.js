@@ -14,17 +14,17 @@ const L = (item, x = {}) => ({ id: id(), item, qty: 1, sent: true, ...x });
 const put = (who, i, d) => who('PUT', '/api/doc/orders/' + i, { data: d });
 const jobs = async () => (await adm('GET', '/api/print/status')).body.jobs;
 const caixa = async () => (await cx('GET', '/api/cash/state')).body;
-const fechar = async (counted, fundo) => assert.equal((await cx('POST', '/api/cash/close', { counted, fundo, note: 'teste' })).status, 200);
+const fechar = async (counted, fundo) => { await new Promise(r => setTimeout(r, 3)); assert.equal((await cx('POST', '/api/cash/close', { counted, fundo, note: 'teste' })).status, 200); await new Promise(r => setTimeout(r, 3)); };
 const order = async i => (await all()).orders[i];
 const pts = async i => (await all()).customers[i].pts;
 
 test.before(async () => {
   await app.start(0); base = 'http://127.0.0.1:' + app.server.address().port;
   adm = mk(); await adm('POST', '/api/login', { login: 'admin', pass: 'admin-123' });
-  for (const role of ['caixa', 'garcom', 'cozinha']) await adm('POST', '/api/users', { name: role, login: role, pass: 'senha123', role });
-  cx = mk(); await cx('POST', '/api/login', { login: 'caixa', pass: 'senha123' });
-  gc = mk(); await gc('POST', '/api/login', { login: 'garcom', pass: 'senha123' });
-  cz = mk(); await cz('POST', '/api/login', { login: 'cozinha', pass: 'senha123' });
+  for (const role of ['caixa', 'garcom', 'cozinha']) await adm('POST', '/api/users', { name: role, login: role, pass: 'sal-e-mar7', role });
+  cx = mk(); await cx('POST', '/api/login', { login: 'caixa', pass: 'sal-e-mar7' });
+  gc = mk(); await gc('POST', '/api/login', { login: 'garcom', pass: 'sal-e-mar7' });
+  cz = mk(); await cz('POST', '/api/login', { login: 'cozinha', pass: 'sal-e-mar7' });
   const c = (await all()).cfg.main;
   c.tables = Array.from({ length: 40 }, (_, i) => 'Mesa ' + (i + 1));
   c.cfg.setores = [{ id: 'cozinha', ativo: true, cols: 48 }];

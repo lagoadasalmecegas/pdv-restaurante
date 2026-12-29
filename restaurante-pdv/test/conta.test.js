@@ -14,10 +14,10 @@ test('pagamento dividido, trocar/juntar mesas, cancelar item e estorno', async (
     const base = 'http://127.0.0.1:' + app.server.address().port;
     const mk = () => { let ck = ''; return async (m, u, b) => { const r = await fetch(base + u, { method: m, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; let j = null; try { j = await r.json(); } catch (e) {} return { status: r.status, body: j }; }; };
     const adm = mk(); await adm('POST', '/api/login', { login: 'admin', pass: 'admin-123' });
-    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'senha123', role: 'caixa' });
-    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'senha123', role: 'garcom' });
-    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'senha123' });
-    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'senha123' });
+    await adm('POST', '/api/users', { name: 'Caixa', login: 'caixa1', pass: 'sal-e-mar7', role: 'caixa' });
+    await adm('POST', '/api/users', { name: 'Gar', login: 'garcom1', pass: 'sal-e-mar7', role: 'garcom' });
+    const cx = mk(); await cx('POST', '/api/login', { login: 'caixa1', pass: 'sal-e-mar7' });
+    const gc = mk(); await gc('POST', '/api/login', { login: 'garcom1', pass: 'sal-e-mar7' });
     const all = async () => (await adm('GET', '/api/all')).body;
     const a0 = await all(); const mesas = a0.cfg.main.tables;
     await adm('PUT', '/api/doc/stock/arroz', { data: { id: 'arroz', name: 'Insumo', unit: 'un', qty: 10, min: 1, cost: 5 } });
@@ -67,7 +67,7 @@ test('pagamento dividido, trocar/juntar mesas, cancelar item e estorno', async (
     o = await open('o3', mesas[2], [{ id: 'l1', item: 'm7', qty: 1 }]);
     await cx('POST', '/api/orders/o3/part', { method: 'Pix', amount: 20 });
     assert.equal((await cx('POST', '/api/orders/o3/part/undo', {})).status, 403);                    // caixa precisa de gerente
-    assert.equal((await cx('POST', '/api/orders/o3/part/undo', { auth: { login: 'caixa1', pass: 'senha123' } })).status, 403);   // senha de quem não é gerente
+    assert.equal((await cx('POST', '/api/orders/o3/part/undo', { auth: { login: 'caixa1', pass: 'sal-e-mar7' } })).status, 403);   // senha de quem não é gerente
     assert.equal((await cx('POST', '/api/orders/o3/part/undo', { auth: { login: 'admin', pass: 'errada' } })).status, 403);
     r = await cx('POST', '/api/orders/o3/part/undo', { auth: { login: 'admin', pass: 'admin-123' }, motivo: 'Cartão recusado' });
     assert.equal(r.status, 200); assert.equal(r.body.docs[0].data.parts, undefined); assert.equal(r.body.docs[0].data.estornos[0].auth, 'Administrador');

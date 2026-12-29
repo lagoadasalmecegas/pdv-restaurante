@@ -3,7 +3,7 @@
    se o emissor pedir um campo diferente, é aqui que se ajusta. */
 
 const BASES = { homologacao: 'https://homologacao.focusnfe.com.br', producao: 'https://api.focusnfe.com.br' };
-const FORMAS = { Dinheiro: '01', 'Crédito': '03', 'Débito': '04', Pix: '17' };
+const FORMAS = { Dinheiro: '01', 'Crédito': '03', 'Débito': '04', Pix: '17', Fiado: '05' };       /* 05 = crédito da loja */
 const REGIMES = ['indefinido', 'mei', 'simples', 'outro'];
 const PADRAO = { ncm: '', cfop: '5102', origem: '0', cst: '102' };
 
@@ -35,6 +35,19 @@ function fiscalOf(menuItem, padrao) {
   return { ncm: f.ncm || p.ncm || '', cfop: f.cfop || p.cfop || PADRAO.cfop, origem: f.origem !== undefined && f.origem !== '' ? String(f.origem) : (p.origem !== undefined && p.origem !== '' ? String(p.origem) : PADRAO.origem), cst: f.cst || p.cst || PADRAO.cst };
 }
 
+/* na nota: cortesia (R$ 0) não entra e o combo vira os seus itens, com o preço repartido pelo valor de cada um */
+function fiscalLines(order, menuMap) {
+  const out = [];
+  order.lines.forEach(l => {
+    if (!(l.qty > 0) || !(l.price > 0)) return;
+    const cb = l.mods && l.mods.cb, bruto = Math.round(cents(l.price) * l.qty);
+    if (!cb || !cb.length) { out.push({ ...l, bruto }); return; }
+    const w = cb.map(c => { const m = menuMap && menuMap.get(c.i); return Math.max(1, cents(m && m.price)) * c.q; }), v = share(bruto, w);
+    cb.forEach((c, i) => { if (v[i] > 0) out.push({ item: c.i, name: c.n, qty: l.qty * c.q, price: v[i] / 100 / (l.qty * c.q), bruto: v[i] }); });
+  });
+  return out;
+}
+
 /* confere se dá para emitir; devolve a lista de problemas em português */
 function problemas(cfgFiscal, tokenSet, order, menuMap) {
   const out = [];
@@ -47,7 +60,8 @@ function problemas(cfgFiscal, tokenSet, order, menuMap) {
   }
   if (order) {
     const faltam = [];
-    order.lines.forEach(l => { const m = menuMap && menuMap.get(l.item); if (!/^\d{8}$/.test(fiscalOf(m, f.padrao).ncm)) faltam.push(l.name); });
+    if (!fiscalLines(order, menuMap).length) out.push('Esta conta só tem cortesia: não há valor para a nota.');
+    fiscalLines(order, menuMap).forEach(l => { const m = menuMap && menuMap.get(l.item); if (!/^\d{8}$/.test(fiscalOf(m, f.padrao).ncm)) faltam.push(l.name); });
     if (faltam.length) out.push('Falta o NCM (8 números) nos itens: ' + [...new Set(faltam)].join(', ') + '. Informe no Cardápio ou o NCM padrão em Ajustes > Nota fiscal.');
   }
   return out;
@@ -64,18 +78,18 @@ function formasOf(order, total) {
 }
 function buildNfce({ order, menuMap, cfgFiscal, cpf, tz, now }) {
   const f = cfgFiscal;
-  const lines = order.lines.filter(l => l.qty > 0);
-  const bruto = lines.map(l => Math.round(cents(l.price) * l.qty));
+  const lines = fiscalLines(order, menuMap);
+  const bruto = lines.map(l => l.bruto), unit = l => Number(Number(l.price).toFixed(10));
   const prod = bruto.reduce((a, b) => a + b, 0);
   const desc = Math.min(cents(order.desc), prod);
-  const outras = Math.max(0, cents(order.total) - (prod - desc));      /* taxa de serviço + entrega */
+  const outras = Math.max(0, cents(order.total) - (prod - desc));      /* taxa de serviço + entrega + couvert */
   const descItem = share(desc, bruto), outItem = share(outras, bruto);
   const items = lines.map((l, i) => {
     const m = menuMap && menuMap.get(l.item), fx = fiscalOf(m, f.padrao);
     const it = {
       numero_item: i + 1, codigo_produto: String(l.item).slice(0, 60), descricao: String(l.name).slice(0, 120), codigo_ncm: fx.ncm, cfop: fx.cfop,
-      unidade_comercial: l.un === 'kg' ? 'KG' : 'un', quantidade_comercial: l.qty, valor_unitario_comercial: money(cents(l.price)), valor_bruto: money(bruto[i]),
-      unidade_tributavel: l.un === 'kg' ? 'KG' : 'un', quantidade_tributavel: l.qty, valor_unitario_tributavel: money(cents(l.price)),
+      unidade_comercial: l.un === 'kg' ? 'KG' : 'un', quantidade_comercial: l.qty, valor_unitario_comercial: unit(l), valor_bruto: money(bruto[i]),
+      unidade_tributavel: l.un === 'kg' ? 'KG' : 'un', quantidade_tributavel: l.qty, valor_unitario_tributavel: unit(l),
       icms_origem: fx.origem, icms_situacao_tributaria: fx.cst,
     };
     if (descItem[i]) it.valor_desconto = money(descItem[i]);
@@ -137,4 +151,4 @@ function toRecord(ref, ambiente, resp, base) {
   return { ref, status: 'rejeitada', msg: errText(j) || 'A nota foi recusada (' + (st || resp.http) + ').', ambiente, at };
 }
 
-module.exports = { BASES, FORMAS, REGIMES, PADRAO, isoLocal, share, fiscalOf, problemas, buildNfce, validCpf, call, toRecord, errText };
+module.exports = { BASES, FORMAS, REGIMES, PADRAO, isoLocal, share, fiscalOf, fiscalLines, problemas, buildNfce, validCpf, call, toRecord, errText };
